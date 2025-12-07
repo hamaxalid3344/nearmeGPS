@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NearMe Pro</title>
+    
+    <!-- FONTS -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    
+    <!-- LEAFLET & ROUTING CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    
+    <link rel="stylesheet" href="gps-style.css">
+</head>
+<body data-theme="light">
+
+    <!-- Auth Overlay -->
+    <div id="auth-container">
+        <div class="auth-card">
+            <div class="logo-circle"><span class="material-icons-round">near_me</span></div>
+            <h1 id="welcome-msg" data-key="welcome">بەخێربێیت</h1>
+            <button class="btn-primary" onclick="startApp()">
+                <span id="start-btn-txt" data-key="start">دەستپێکردن</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Map Modal (Location Setter) -->
+    <div id="map-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 data-key="tap_set">شوێن دیاری بکە</h3>
+                <button class="close-btn" onclick="closeMap()"><span class="material-icons-round">close</span></button>
+            </div>
+            <div id="map"></div>
+            <button class="btn-primary full-width" onclick="confirmLocation()" data-key="confirm_loc">جێگیرکردن</button>
+        </div>
+    </div>
+
+    <!-- NAV MODAL (3D NAVIGATION) -->
+    <div id="nav-modal" class="modal" style="z-index: 4000;">
+        <div class="modal-content full-screen">
+            <div class="nav-header">
+                <button class="back-btn" onclick="closeNav()">
+                    <span class="material-icons-round">arrow_forward</span>
+                </button>
+                <div class="dest-info">
+                    <span id="nav-dest-name">بەرەو...</span>
+                </div>
+            </div>
+            <div id="nav-map-container">
+                <div id="nav-map"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Theme Palette -->
+    <div class="theme-palette" id="theme-palette">
+        <div class="color-dot" style="background:#4361ee" onclick="setThemeColor('#4361ee')"></div>
+        <div class="color-dot" style="background:#ef4444" onclick="setThemeColor('#ef4444')"></div>
+        <div class="color-dot" style="background:#10b981" onclick="setThemeColor('#10b981')"></div>
+        <div class="color-dot" style="background:#f59e0b" onclick="setThemeColor('#f59e0b')"></div>
+        <div class="color-dot" style="background:#8b5cf6" onclick="setThemeColor('#8b5cf6')"></div>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-content" class="app-container fade-in">
+        <header>
+            <div class="header-top">
+                <div class="logo-text">
+                    <span class="material-icons-round" style="color:var(--primary)">near_me</span> NearMe
+                </div>
+                <div class="controls-row">
+                    <div class="lang-dropdown">
+                        <button class="lang-btn" onclick="toggleLangMenu()">
+                            <span class="material-icons-round" style="font-size:18px">language</span>
+                            <span id="cur-lang">KU</span>
+                        </button>
+                        <div class="lang-menu">
+                            <div class="lang-item" onclick="setLang('ku')"><span>کوردی</span><span>KU</span></div>
+                            <div class="lang-item" onclick="setLang('en')"><span>English</span><span>EN</span></div>
+                            <div class="lang-item" onclick="setLang('ar')"><span>عربي</span><span>AR</span></div>
+                        </div>
+                    </div>
+                    <div class="icon-btn-small" onclick="toggleDarkMode()">
+                        <span class="material-icons-round" id="dark-icon">dark_mode</span>
+                    </div>
+                    <div class="icon-btn-small" onclick="togglePalette()">
+                        <span class="material-icons-round">palette</span>
+                    </div>
+
+                    <div class="icon-btn-small" onclick="openAbout()">
+    <span class="material-icons-round">info</span>
+</div>
+
+<div class="icon-btn-small" onclick="openHistoryModal()">
+    <span class="material-icons-round">history</span>
+</div>
+
+
+
+                </div>
+            </div>
+            <div class="location-card" onclick="openMap()">
+                <div class="loc-icon-real"><span class="material-icons-round">my_location</span></div>
+                <div class="loc-info">
+                    <span class="loc-label" data-key="current_loc">شوێنی ئێستات</span>
+                    <span id="location-name" class="loc-val">...</span>
+                </div>
+                <span class="material-icons-round edit-icon">edit</span>
+            </div>
+
+            <!-- Search Location Box (لە دوای location-card) -->
+<div class="search-location-box">
+    <div class="search-input-wrapper">
+        <span class="material-icons-round search-icon">search</span>
+        <input 
+            type="text" 
+            id="location-search-input" 
+            class="location-search-input" 
+            placeholder="گەڕان بەناو شار، گوند یان وڵات..."
+            data-placeholder-ku="گەڕان بەناو شار، گوند یان وڵات..."
+            data-placeholder-en="Search city, village or country..."
+            data-placeholder-ar="البحث عن مدينة أو قرية أو بلد..."
+        />
+        <div class="search-loader" id="search-loader" style="display:none;">
+            <div class="spinner-small"></div>
+        </div>
+    </div>
+    <div id="search-results-dropdown" class="search-results-dropdown"></div>
+</div>
+
+        </header>
+
+        <main>
+            <h3 class="section-title" data-key="categories">بەشەکان</h3>
+            <div class="categories-grid">
+                <div class="cat-card" onclick="selectCategory(this, 'police', 'police')"><div class="cat-icon police-color"><span class="material-icons-round">security</span></div><span class="t-label" data-key="police">ئاسایش</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'hospital', 'hospital')"><div class="cat-icon hospital-color"><span class="material-icons-round">local_hospital</span></div><span class="t-label" data-key="hospital">نەخۆشخانە</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'pharmacy', 'pharmacy')"><div class="cat-icon pharmacy-color"><span class="material-icons-round">medication</span></div><span class="t-label" data-key="pharmacy">دەرمانخانە</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'restaurant', 'restaurant')"><div class="cat-icon food-color"><span class="material-icons-round">restaurant</span></div><span class="t-label" data-key="restaurant">خواردنگە</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'fuel', 'fuel')"><div class="cat-icon fuel-color"><span class="material-icons-round">local_gas_station</span></div><span class="t-label" data-key="fuel">بەنزینخانە</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'mosque', 'mosque')"><div class="cat-icon mosque-color"><span class="material-icons-round">mosque</span></div><span class="t-label" data-key="mosque">مزگەوت</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'school', 'school')"><div class="cat-icon school-color"><span class="material-icons-round">school</span></div><span class="t-label" data-key="school">قوتابخانە</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'university', 'university')"><div class="cat-icon uni-color"><span class="material-icons-round">school</span></div><span class="t-label" data-key="university">زانکۆ</span></div>
+                <div class="cat-card" onclick="selectCategory(this, 'government', 'government')"><div class="cat-icon gov-color"><span class="material-icons-round">account_balance</span></div><span class="t-label" data-key="government">حکومی</span></div>
+            </div>
+
+            <div class="results-section">
+                <h3 id="result-title" class="section-title" data-key="nearby">نزیکترین شوێنەکان</h3>
+                <div id="results-container" class="list-container">
+                    <div class="empty-placeholder" style="text-align:center; margin-top:40px; opacity:0.5">
+                        <span class="material-icons-round" style="font-size:50px">place</span>
+                        <p data-key="select_cat">تکایە بەشێک هەڵبژێرە</p>
+                    </div>
+                </div>
+            </div>
+            <!-- Share Modal -->
+<div id="share-modal" class="modal">
+    <div class="modal-content share-modal-content">
+        <div class="modal-header">
+            <h3 data-key="share_title">هاوبەشکردنی شوێن</h3>
+            <button class="close-btn" onclick="closeShareModal()">
+                <span class="material-icons-round">close</span>
+            </button>
+        </div>
+        <div class="share-body">
+            <div class="share-info">
+                <span class="material-icons-round" style="font-size:48px;color:var(--primary)">share_location</span>
+                <h4 id="share-location-name">ناوی شوێنەکە</h4>
+                <p id="share-location-distance" style="color:var(--text-light);font-size:0.9rem;">دوورکەوتنەوە</p>
+            </div>
+            <div class="share-options">
+                <button class="share-btn" onclick="shareViaWeb()">
+                    <span class="material-icons-round">share</span>
+                    <span data-key="share_native">هاوبەشکردن</span>
+                </button>
+                <button class="share-btn" onclick="copyLocation()">
+                    <span class="material-icons-round">content_copy</span>
+                    <span data-key="share_copy">کۆپیکردنی لینک</span>
+                </button>
+                <button class="share-btn" onclick="openInMaps()">
+                    <span class="material-icons-round">map</span>
+                    <span data-key="share_maps">کردنەوە لە Maps</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- History Modal -->
+<div id="history-modal" class="modal">
+    <div class="modal-content history-modal-content">
+        <div class="modal-header">
+            <h3 data-key="history_title">مێژووی گەڕان</h3>
+            <button class="close-btn" onclick="closeHistoryModal()">
+                <span class="material-icons-round">close</span>
+            </button>
+        </div>
+        
+        <div class="history-body">
+            <div id="history-list" class="history-list">
+                <!-- History items will be inserted here -->
+            </div>
+            <div id="history-empty" class="history-empty" style="display:none;">
+                <span class="material-icons-round" style="font-size:64px;opacity:0.3;">history</span>
+                <p data-key="history_empty">هیچ مێژوویەک نییە</p>
+            </div>
+            <button class="btn-clear-history" onclick="clearHistory()" data-key="clear_history" style="display:none;">
+                <span class="material-icons-round">delete_sweep</span>
+                <span>سڕینەوەی مێژوو</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="confirm-modal" class="modal" style="z-index: 5000;">
+    <div class="modal-content confirm-modal-content">
+        <div class="confirm-icon-wrapper">
+            <span class="material-icons-round" id="confirm-icon">help_outline</span>
+        </div>
+        <h3 id="confirm-title">دڵنیابوونەوە</h3>
+        <p id="confirm-message">دڵنیایت؟</p>
+        <div class="confirm-actions">
+            <button class="confirm-btn cancel-btn" onclick="closeConfirmModal(false)">
+                <span data-key="cancel">هەڵوەشاندنەوە</span>
+            </button>
+            <button class="confirm-btn confirm-btn-primary" onclick="closeConfirmModal(true)">
+                <span data-key="confirm">دڵنیام</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+
+
+        </main>
+    </div>
+
+    <!-- About Modal -->
+<div id="about-modal" class="modal">
+    <div class="modal-content about-modal-content">
+        <div class="modal-header">
+            <h2 data-key="about_title">دەربارەی ئەپەکە</h2>
+            <button class="close-btn" onclick="closeAbout()">
+                <span class="material-icons-round">close</span>
+            </button>
+        </div>
+        
+        <div class="about-body">
+            <!-- App Info -->
+            <div class="about-section">
+                <div class="app-logo-large">
+                    <span class="material-icons-round">near_me</span>
+                </div>
+                <h1 class="app-name">NearMe Pro</h1>
+                <p class="app-version" data-key="version">وەشانی ١.٠.٠</p>
+            </div>
+
+            <!-- Description -->
+            <div class="about-section">
+                <h3 data-key="about_desc_title">چییە ئەم ئەپە؟</h3>
+                <p class="about-text" data-key="about_desc">
+                    ئەپێکی بەهێز بۆ دۆزینەوەی نزیکترین شوێنە گرنگەکان لە دەوروبەرت. 
+                    بە بەکارهێنانی تەکنەلۆژیای GPS و نەخشەی OpenStreetMap، 
+                    دەتوانیت بە خێرایی نزیکترین نەخۆشخانە، دەرمانخانە، مزگەوت، 
+                    چێشتخانە و زۆر شوێنی تر بدۆزیتەوە.
+                </p>
+            </div>
+
+            <!-- Features -->
+            <div class="about-section">
+                <h3 data-key="features_title">تایبەتمەندییەکان</h3>
+                <div class="feature-list">
+                    <div class="feature-item">
+                        <span class="material-icons-round feature-icon">gps_fixed</span>
+                        <div>
+                            <strong data-key="feature_gps">دیاریکردنی شوێنی وورد</strong>
+                            <p data-key="feature_gps_desc">بە بەکارهێنانی GPS بە وردی بەرز</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="material-icons-round feature-icon">directions</span>
+                        <div>
+                            <strong data-key="feature_nav">ڕێنیشاندەری 3D</strong>
+                            <p data-key="feature_nav_desc">نەخشەی سێ ڕەهەندی بۆ ڕێنیشاندەری</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="material-icons-round feature-icon">search</span>
+                        <div>
+                            <strong data-key="feature_search">گەڕانی پێشکەوتوو</strong>
+                            <p data-key="feature_search_desc">گەڕان بەناو شار و وڵات</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="material-icons-round feature-icon">dark_mode</span>
+                        <div>
+                            <strong data-key="feature_theme">دۆخی تاریک</strong>
+                            <p data-key="feature_theme_desc">چاودێری لە شەودا</p>
+                        </div>
+                    </div>
+                    <div class="feature-item">
+                        <span class="material-icons-round feature-icon">language</span>
+                        <div>
+                            <strong data-key="feature_lang">سێ زمان</strong>
+                            <p data-key="feature_lang_desc">کوردی، ئینگلیزی، عەرەبی</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Developer Info -->
+            <div class="about-section developer-section">
+                <h3 data-key="developer_title">گەشەپێدەر</h3>
+                <div class="developer-card">
+                    <div class="developer-avatar">
+                        <span class="material-icons-round">code</span>
+                    </div>
+                    <div class="developer-info">
+                        <h4 class="developer-name" data-key="developer_name">دارا عبدالرحمن علی</h4>
+                        <p class="developer-role" data-key="developer_role">گەشەپێدەری مۆبایل و وێب</p>
+                        <div class="developer-links">
+                            <a href="https://www.facebook.com/share/16qiR7FcFv/?mibextid=wwXIfr" target="_blank" class="dev-link">
+                                 Facebook <span class="material-icons-round">facebook</span>
+                            </a>
+                            <a href="https://t.me/dara_a_ali" class="dev-link">
+                                Telegram <span class="material-icons-round">telegram</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Credits -->
+            <!-- <div class="about-section credits-section">
+                <h3 data-key="credits_title">سوپاس</h3>
+                <div class="credit-item">
+                    <strong>OpenStreetMap</strong>
+                    <p data-key="credit_osm">نەخشە و زانیاریەکان</p>
+                </div>
+                <div class="credit-item">
+                    <strong>Leaflet.js</strong>
+                    <p data-key="credit_leaflet">کتێبخانەی نەخشە</p>
+                </div>
+                <div class="credit-item">
+                    <strong>Nominatim</strong>
+                    <p data-key="credit_nominatim">خزمەتگوزاری گەڕان</p>
+                </div>
+            </div> -->
+
+            <!-- Copyright -->
+            <div class="about-footer">
+                <p data-key="footer">© 2025 NearMe Pro. All rights reserved.</p>
+                <!-- <p class="made-with">Made with <span style="color:#ef4444;">♥</span> in Kurdistan</p> -->
+            </div>
+        </div>
+    </div>
+</div>
+
+
+    <!-- SCRIPTS (Order is Critical) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="gps-script.js"></script>
+</body>
+</html>
